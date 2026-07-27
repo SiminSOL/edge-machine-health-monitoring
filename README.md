@@ -6,6 +6,11 @@ A containerized Industrial IoT monitoring pipeline for authenticated telemetry c
 
 The project simulates an industrial pump and processes temperature, pressure, and flow measurements through MQTT, a Python edge gateway, configurable rules, MongoDB, InfluxDB, and Grafana.
 
+## Demo
+
+![Grafana dashboard showing pump temperature, pressure, and flow telemetry](docs/images/grafana-dashboard.png)
+
+*Automatically provisioned Grafana dashboard visualizing telemetry from the simulated industrial pump.*
 ## Architecture
 
 ```mermaid
@@ -113,6 +118,9 @@ edge-machine-health-monitoring/
 │   ├── devices.yaml
 │   ├── mosquitto.conf
 │   └── rules.yaml
+├── docs/
+│   └── images/
+│       └── grafana-dashboard.png
 ├── edge/
 │   ├── alarm_manager.py
 │   ├── database_manager.py
