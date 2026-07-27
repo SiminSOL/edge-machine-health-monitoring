@@ -1,35 +1,42 @@
 # Edge Machine Health Monitoring
 
-A containerized Industrial IoT monitoring pipeline for collecting, processing, storing, and visualizing machine telemetry at the edge.
+[![Python CI](https://github.com/SiminSOL/edge-machine-health-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/SiminSOL/edge-machine-health-monitoring/actions/workflows/ci.yml)
 
-The project simulates an industrial pump and processes temperature, pressure, and flow measurements through MQTT, an edge gateway, configurable health rules, MongoDB, InfluxDB, and Grafana.
+A containerized Industrial IoT monitoring pipeline for authenticated telemetry collection, edge processing, alarm detection, time-series storage, event storage, and visualization.
+
+The project simulates an industrial pump and processes temperature, pressure, and flow measurements through MQTT, a Python edge gateway, configurable rules, MongoDB, InfluxDB, and Grafana.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    A[Pump Simulator] -->|MQTT Telemetry| B[Mosquitto Broker]
-    B --> C[Python Edge Gateway]
-    C --> D[Validation and Rule Engine]
-    D --> E[MongoDB Events]
-    D --> F[InfluxDB Telemetry]
-    F --> G[Grafana Dashboard]
-    D --> H[Alarm Manager]
+flowchart TD
+    A["Pump Simulator"] -->|"Authenticated MQTT / QoS 1"| B["Mosquitto Broker"]
+    B --> C["Python Edge Gateway"]
+    C --> D["Validation, Rules, and Alarm State"]
+    D --> E["InfluxDB Telemetry"]
+    D --> F["MongoDB Events"]
+    E --> G["Grafana Dashboard"]
 ```
 
-## Main Features
+## Implemented Features
 
-- Industrial sensor simulation using Python
-- MQTT-based telemetry communication
-- Wildcard subscription for multiple factory devices
-- Telemetry validation at the edge
-- Configurable Normal, Warning, and Alarm thresholds
-- Time-series storage in InfluxDB
+- Deterministic industrial pump simulation in Python
+- Authenticated MQTT communication
+- Anonymous MQTT connections disabled
+- QoS 1 telemetry publishing
+- Device and topic configuration through YAML
+- Subscription only to registered device topics
+- Edge-side payload and topic validation
+- Configurable `normal`, `warning`, and `alarm` states
+- Consecutive-sample alarm activation
+- Alarm clearing with hysteresis
+- `ALARM_RAISED` and `ALARM_CLEARED` event handling
+- Time-series telemetry storage in InfluxDB
 - Event storage in MongoDB
-- Grafana dashboards for temperature, pressure, and flow
+- Automatically provisioned Grafana data source and dashboard
+- Docker Compose infrastructure and service healthchecks
 - Environment-based credential management
-- Docker Compose infrastructure
-- Automated unit tests with mocked InfluxDB dependencies
+- Automated Pytest validation through GitHub Actions
 
 ## Technology Stack
 
@@ -43,36 +50,27 @@ flowchart LR
 | Time-series database | InfluxDB 2.7 |
 | Visualization | Grafana |
 | Infrastructure | Docker Compose |
-| Testing | Pytest |
+| Testing and CI | Pytest and GitHub Actions |
 
 ## Data Flow
 
-1. `sensors/simulator.py` simulates pump telemetry.
-2. The simulator publishes messages to:
-
-   ```text
-   factory/pump_01/telemetry
-   ```
-
-3. `gateway.py` subscribes to the wildcard topic:
-
-   ```text
-   factory/+/telemetry
-   ```
-
-4. The edge gateway validates the incoming payload.
-5. The Rule Engine evaluates configured thresholds.
-6. Telemetry is written to InfluxDB.
-7. Machine events and health states are stored in MongoDB.
-8. Grafana reads the time-series data from InfluxDB.
+1. `sensors/simulator.py` loads the configured device.
+2. The simulator publishes authenticated MQTT telemetry using QoS 1.
+3. `gateway.py` subscribes only to topics registered in `config/devices.yaml`.
+4. The gateway validates the MQTT topic and JSON payload.
+5. The Rule Engine evaluates the configured thresholds.
+6. The Alarm Manager tracks consecutive alarm samples and state transitions.
+7. Telemetry is written to InfluxDB.
+8. Health and alarm events are stored in MongoDB.
+9. Grafana reads the time-series data from InfluxDB.
 
 ## Telemetry Model
 
-Each MQTT message contains:
+Example MQTT payload:
 
 ```json
 {
-  "device_id": "pump_01",
+  "device_id": "Pump_01",
   "temperature": 42.5,
   "pressure": 5.8,
   "flow": 31.2,
@@ -80,18 +78,37 @@ Each MQTT message contains:
 }
 ```
 
-The current health evaluation supports:
+Device identities and MQTT topics are defined in:
+
+```text
+config/devices.yaml
+```
+
+Health thresholds and alarm-clear thresholds are defined in:
+
+```text
+config/rules.yaml
+```
+
+## Alarm Behavior
+
+The Rule Engine evaluates each measurement as:
 
 - `normal`
 - `warning`
 - `alarm`
 
-Thresholds are defined in `config/rules.yaml`.
+An alarm becomes active only after three consecutive alarm evaluations. Separate clearing thresholds provide hysteresis and prevent rapid alarm-state oscillation.
+
+The alarm logic is intended for condition monitoring and demonstration. It is not a safety-certified shutdown or emergency-stop system.
 
 ## Project Structure
 
 ```text
 edge-machine-health-monitoring/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── config/
 │   ├── devices.yaml
 │   ├── mosquitto.conf
@@ -99,13 +116,20 @@ edge-machine-health-monitoring/
 ├── edge/
 │   ├── alarm_manager.py
 │   ├── database_manager.py
+│   ├── device_config.py
 │   ├── event_manager.py
 │   ├── influx_manager.py
 │   ├── rule_engine.py
 │   └── validator.py
+├── grafana/
+│   ├── dashboards/
+│   └── provisioning/
 ├── sensors/
 │   └── simulator.py
 ├── tests/
+│   ├── test_alarm_manager.py
+│   ├── test_database_manager.py
+│   ├── test_gateway.py
 │   ├── test_influx.py
 │   └── test_rule_engine.py
 ├── .env.example
@@ -116,6 +140,8 @@ edge-machine-health-monitoring/
 └── README.md
 ```
 
+`config/mosquitto.passwd` is generated locally and intentionally excluded from Git.
+
 ## Prerequisites
 
 - Python 3.12 or later
@@ -125,7 +151,14 @@ edge-machine-health-monitoring/
 
 ## Installation
 
-Create and activate a Python virtual environment:
+Clone the repository:
+
+```bash
+git clone https://github.com/SiminSOL/edge-machine-health-monitoring.git
+cd edge-machine-health-monitoring
+```
+
+Create and activate a virtual environment:
 
 ```bash
 python3 -m venv .venv
@@ -142,29 +175,25 @@ Create the local environment file:
 
 ```bash
 cp .env.example .env
-```
-
-Open `.env` and replace all placeholder credentials:
-
-```bash
 nano .env
 ```
 
-Example configuration:
+Replace every placeholder password and token in `.env`.
 
-```dotenv
-INFLUXDB_URL=http://localhost:8086
-INFLUXDB_USERNAME=admin
-INFLUXDB_PASSWORD=replace-with-a-strong-password
-INFLUXDB_ORG=edge-monitoring
-INFLUXDB_BUCKET=telemetry
-INFLUXDB_TOKEN=replace-with-a-secure-token
+## Create the MQTT Password File
 
-GRAFANA_ADMIN_USER=admin
-GRAFANA_ADMIN_PASSWORD=replace-with-a-strong-password
+Generate the local Mosquitto password file:
+
+```bash
+docker run --rm -it \
+  -v "$PWD/config:/mosquitto/config" \
+  eclipse-mosquitto:2 \
+  mosquitto_passwd -c /mosquitto/config/mosquitto.passwd edge-client
 ```
 
-Never commit the real `.env` file.
+Enter the same password configured as `MQTT_PASSWORD` in `.env`.
+
+Never commit `.env` or `config/mosquitto.passwd`.
 
 ## Start the Infrastructure
 
@@ -174,13 +203,11 @@ Start Mosquitto, MongoDB, InfluxDB, and Grafana:
 docker compose up -d
 ```
 
-Verify the containers:
+Check service status:
 
 ```bash
 docker compose ps
 ```
-
-The following services are exposed locally:
 
 | Service | Address |
 |---|---|
@@ -190,27 +217,25 @@ The following services are exposed locally:
 | InfluxDB | `http://localhost:8086` |
 | Grafana | `http://localhost:3000` |
 
-InfluxDB initialization variables are applied when its Docker volume is created for the first time.
-
 ## Run the Pipeline
 
-Open one terminal, activate the virtual environment, and start the edge gateway:
+In the first terminal:
 
 ```bash
 source .venv/bin/activate
 python gateway.py
 ```
 
-Open a second terminal and start the sensor simulator:
+In a second terminal:
 
 ```bash
 source .venv/bin/activate
-python sensors/simulator.py
+python -m sensors.simulator
 ```
 
-The simulator continuously publishes pump measurements. The gateway receives, validates, evaluates, and stores the telemetry.
+The simulator publishes a deterministic 12-sample scenario and then exits. The sequence demonstrates normal, warning, alarm activation, and alarm clearing behavior.
 
-## Grafana Configuration
+## Grafana Dashboard
 
 Open:
 
@@ -218,19 +243,9 @@ Open:
 http://localhost:3000
 ```
 
-Sign in using the Grafana credentials from `.env`.
+Sign in with the Grafana credentials from `.env`.
 
-Add InfluxDB as a Grafana data source with these settings:
-
-| Setting | Value |
-|---|---|
-| Query language | Flux |
-| URL | `http://influxdb:8086` |
-| Organization | Value of `INFLUXDB_ORG` |
-| Token | Value of `INFLUXDB_TOKEN` |
-| Default bucket | Value of `INFLUXDB_BUCKET` |
-
-The dashboard can then visualize:
+The InfluxDB data source and dashboard are provisioned automatically. The dashboard visualizes:
 
 - Temperature
 - Pressure
@@ -241,33 +256,29 @@ The dashboard can then visualize:
 Execute the complete test suite:
 
 ```bash
-python -m pytest -v
+python -m pytest -q
 ```
 
-Current test coverage includes:
+The automated tests cover:
 
-- Normal operating values
-- Warning conditions
-- Alarm thresholds
-- Unknown device handling
+- Normal, warning, and alarm rule evaluation
+- Unknown-device handling
+- Payload and gateway behavior
+- Consecutive-sample alarm activation
+- Alarm clearing
+- MongoDB operations
 - InfluxDB telemetry writes
 - Missing InfluxDB token handling
 
-The InfluxDB unit tests use mocks and do not write data to the real database.
-
-Expected result:
+Current expected result:
 
 ```text
-6 passed
+17 passed
 ```
+
+GitHub Actions also runs the test suite for pushes and pull requests targeting `main`.
 
 ## Useful Docker Commands
-
-View container status:
-
-```bash
-docker compose ps
-```
 
 View service logs:
 
@@ -281,44 +292,54 @@ Stop the infrastructure:
 docker compose down
 ```
 
-Stop the infrastructure and permanently remove its stored volumes:
+Stop the infrastructure and delete its persistent volumes:
 
 ```bash
 docker compose down -v
 ```
 
-Warning: the final command deletes the MongoDB, InfluxDB, Mosquitto, and Grafana data stored in Docker volumes.
+Warning: `docker compose down -v` permanently deletes locally stored MongoDB, InfluxDB, Mosquitto, and Grafana data.
 
-## Security Notes
+## Security Status
 
-The included Mosquitto configuration permits anonymous access for local development.
+Currently implemented:
 
-For a production deployment:
+- Anonymous MQTT access is disabled.
+- MQTT clients use username and password authentication.
+- The Mosquitto healthcheck is authenticated.
+- Application credentials are loaded from `.env`.
+- Local secret files are excluded from Git.
 
-- Disable anonymous MQTT access.
-- Configure MQTT usernames and passwords.
-- Enable TLS encryption.
-- Protect MongoDB and InfluxDB from public network access.
-- Store credentials in a secure secret-management system.
-- Use pinned container image versions.
-- Rotate any credential that has previously been exposed.
+Additional production hardening would require:
 
-## Future Improvements
+- MQTT TLS and certificate management
+- MongoDB authentication and network isolation
+- A managed secret-storage solution
+- Immutable container image versions
+- Firewall and host-level access restrictions
+- Credential rotation procedures
 
-- Provision the Grafana data source and dashboard automatically
-- Add authenticated MQTT communication
-- Add TLS certificates
-- Add notification integrations
-- Add integration and end-to-end tests
-- Add CI/CD validation with GitHub Actions
-- Support additional industrial machines and sensor types
+## Out of Scope
+
+This portfolio implementation does not claim to provide:
+
+- A physical PLC or industrial fieldbus connection
+- OpenPLC, Siemens PLC, or SCADA integration
+- Safety PLC, emergency-stop, or certified shutdown logic
+- Closed-loop machine control
+- High-availability broker or database clustering
+- Production cloud deployment
+- Automated notification delivery
+- A fully automated container-level end-to-end test suite
+
+These items can be added in future versions without changing the core edge-processing architecture.
 
 ## Purpose
 
-This project demonstrates an end-to-end Industrial IoT and edge-monitoring workflow:
+This project demonstrates a practical Industrial IoT workflow:
 
 ```text
-Sensor → MQTT → Edge Processing → Databases → Visualization → Alarm
+Device → Authenticated MQTT → Edge Processing → Databases → Visualization → Alarm
 ```
 
-It is designed as a practical portfolio project for Industrial IoT, Industry 4.0, SCADA, edge computing, and condition-monitoring applications.
+It is designed as a portfolio project for Industrial IoT, Industry 4.0, SCADA, edge computing, and condition-monitoring roles.
