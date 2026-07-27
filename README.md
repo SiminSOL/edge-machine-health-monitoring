@@ -21,6 +21,7 @@ flowchart TD
     D --> E["InfluxDB Telemetry"]
     D --> F["MongoDB Events"]
     E --> G["Grafana Dashboard"]
+    F --> H["Optional HTTP Webhook Notification"]
 ```
 
 ## Implemented Features
@@ -36,6 +37,7 @@ flowchart TD
 - Consecutive-sample alarm activation
 - Alarm clearing with hysteresis
 - `ALARM_RAISED` and `ALARM_CLEARED` event handling
+- Optional HTTP webhook notifications for alarm state transitions
 - Time-series telemetry storage in InfluxDB
 - Event storage in MongoDB
 - Automatically provisioned Grafana data source and dashboard
@@ -54,6 +56,7 @@ flowchart TD
 | Event database | MongoDB 7 |
 | Time-series database | InfluxDB 2.7 |
 | Visualization | Grafana |
+| Notifications | Optional HTTP webhook |
 | Infrastructure | Docker Compose |
 | Testing and CI | Pytest and GitHub Actions |
 
@@ -67,7 +70,8 @@ flowchart TD
 6. The Alarm Manager tracks consecutive alarm samples and state transitions.
 7. Telemetry is written to InfluxDB.
 8. Health and alarm events are stored in MongoDB.
-9. Grafana reads the time-series data from InfluxDB.
+9. After successful event storage, alarm transitions can be sent to an optional HTTP webhook.
+10. Grafana reads the time-series data from InfluxDB.
 
 ## Telemetry Model
 
@@ -204,6 +208,17 @@ nano .env
 
 Replace every placeholder password and token in `.env`.
 
+### Optional Webhook Notifications
+
+To enable notifications, configure the following variables in `.env`:
+
+```dotenv
+NOTIFICATION_WEBHOOK_URL=https://example.com/alarm-webhook
+NOTIFICATION_TIMEOUT_SECONDS=5
+```
+
+If `NOTIFICATION_WEBHOOK_URL` is empty, notifications remain disabled. Notifications are sent only after the corresponding event is successfully stored in MongoDB. Webhook failures are logged without stopping the edge gateway.
+
 ## Create the MQTT Password File
 
 Generate the local Mosquitto password file:
@@ -260,6 +275,7 @@ python -m sensors.simulator
 The simulator publishes a deterministic 12-sample scenario and then exits. The sequence demonstrates normal, warning, alarm activation, and alarm clearing behavior.
 
 ## Grafana Dashboard
+    F --> H["Optional HTTP Webhook Notification"]
 
 Open:
 
@@ -353,7 +369,6 @@ This portfolio implementation does not claim to provide:
 - Closed-loop machine control
 - High-availability broker or database clustering
 - Production cloud deployment
-- Automated notification delivery
 - A fully automated container-level end-to-end test suite
 
 These items can be added in future versions without changing the core edge-processing architecture.

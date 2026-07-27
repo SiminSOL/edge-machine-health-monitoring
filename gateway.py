@@ -11,6 +11,7 @@ from edge.database_manager import DatabaseManager
 from edge.device_config import load_devices
 from edge.event_manager import EventManager
 from edge.influx_manager import InfluxManager
+from edge.notification_manager import NotificationManager
 from edge.rule_engine import RuleEngine
 from edge.validator import validate_payload
 
@@ -33,7 +34,10 @@ MQTT_RETRY_MAX_DELAY_SECONDS = float(
     os.getenv("MQTT_RETRY_MAX_DELAY_SECONDS", "30")
 )
 
-
+NOTIFICATION_WEBHOOK_URL = os.getenv("NOTIFICATION_WEBHOOK_URL")
+NOTIFICATION_TIMEOUT_SECONDS = float(
+    os.getenv("NOTIFICATION_TIMEOUT_SECONDS", "5")
+)
 DEVICES = load_devices()
 
 TOPIC_TO_DEVICE = {
@@ -55,6 +59,10 @@ alarm_manager = AlarmManager(rule_engine.rules)
 event_manager = EventManager()
 database_manager = DatabaseManager()
 influx_manager = InfluxManager()
+notification_manager = NotificationManager(
+    webhook_url=NOTIFICATION_WEBHOOK_URL,
+    timeout_seconds=NOTIFICATION_TIMEOUT_SECONDS,
+)
 
 
 def on_connect(
@@ -229,7 +237,26 @@ def on_message(client, userdata, message):
                 logger.exception(
                     "Failed to store alarm event in MongoDB: %s",
                     error,
-                )
+                 )
+
+            else:
+                if notification_manager.enabled:
+                    try:
+                        notification_manager.send_event(event)
+
+                        logger.info(
+                            "NOTIFICATION SENT | event=%s | "
+                            "device=%s | parameter=%s",
+                            event["event_type"],
+                            event["device_id"],
+                            event["parameter"],
+                        )
+
+                    except Exception as error:
+                        logger.exception(
+                            "Failed to send notification webhook: %s",
+                            error,
+                        )
 
 
 def connect_with_retry(client: mqtt.Client) -> None:
