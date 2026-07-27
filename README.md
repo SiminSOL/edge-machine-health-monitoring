@@ -83,6 +83,22 @@ Example MQTT payload:
 }
 ```
 
+### MongoDB Alarm Event
+
+Alarm state transitions are stored in the `edge_monitoring.alarm_events` collection. Example `ALARM_RAISED` document:
+
+```json
+{
+  "event_type": "ALARM_RAISED",
+  "device_id": "Pump_01",
+  "parameter": "flow",
+  "value": 15,
+  "severity": "ALARM",
+  "alarm_active": true,
+  "timestamp": "2026-07-27T19:03:54.295046+00:00"
+}
+```
+
 Device identities and MQTT topics are defined in:
 
 ```text
@@ -351,3 +367,7 @@ Device → Authenticated MQTT → Edge Processing → Databases → Visualizatio
 ```
 
 It is designed as a portfolio project for Industrial IoT, Industry 4.0, SCADA, edge computing, and condition-monitoring roles.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
