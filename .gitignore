@@ -32,3 +32,4 @@ htmlcov/
 # Backup files
 *.save
 *.bak
+config/mosquitto.passwd
