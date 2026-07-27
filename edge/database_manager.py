@@ -15,3 +15,5 @@ class DatabaseManager:
         result = self.collection.insert_one(event)
 
         return result.inserted_id
+    def close(self) -> None:
+        self.client.close()

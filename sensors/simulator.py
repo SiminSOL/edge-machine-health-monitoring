@@ -1,13 +1,29 @@
 import json
+import os
 import time
 from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
 
+from edge.device_config import load_devices
 
-BROKER_HOST = "localhost"
-BROKER_PORT = 1883
-MQTT_TOPIC = "factory/pump_01/telemetry"
+
+BROKER_HOST = os.getenv("MQTT_BROKER_HOST", "localhost")
+BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
+DEVICE_ID = os.getenv("DEVICE_ID", "Pump_01")
+
+DEVICES = load_devices()
+
+if DEVICE_ID not in DEVICES:
+    raise ValueError(
+        f"Unknown DEVICE_ID '{DEVICE_ID}'. "
+        f"Configured devices: {', '.join(DEVICES)}"
+    )
+
+DEVICE = DEVICES[DEVICE_ID]
+MQTT_TOPIC = DEVICE["mqtt_topic"]
+SENSORS = DEVICE["sensors"]
+
 
 SCENARIO = [
     {"temperature": 60, "pressure": 5.0, "flow": 35},
@@ -27,17 +43,30 @@ SCENARIO = [
 
 def generate_readings():
     for reading in SCENARIO:
+        missing_sensors = [
+            sensor for sensor in SENSORS
+            if sensor not in reading
+        ]
+
+        if missing_sensors:
+            raise ValueError(
+                f"Scenario is missing configured sensors: {missing_sensors}"
+            )
+
         yield {
-            "device_id": "Pump_01",
+            "device_id": DEVICE_ID,
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            **reading,
+            **{
+                sensor: reading[sensor]
+                for sensor in SENSORS
+            },
         }
 
 
 def main():
     client = mqtt.Client(
         mqtt.CallbackAPIVersion.VERSION2,
-        client_id="pump_01_simulator",
+        client_id=f"{DEVICE_ID.lower()}_simulator",
     )
 
     client.connect(BROKER_HOST, BROKER_PORT, keepalive=60)
@@ -55,7 +84,7 @@ def main():
 
             result.wait_for_publish()
 
-            print(f"Published: {payload}")
+            print(f"Published to {MQTT_TOPIC}: {payload}")
             time.sleep(1)
     finally:
         client.loop_stop()

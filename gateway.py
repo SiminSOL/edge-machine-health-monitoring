@@ -5,6 +5,7 @@ import paho.mqtt.client as mqtt
 
 from edge.alarm_manager import AlarmManager
 from edge.database_manager import DatabaseManager
+from edge.device_config import load_devices
 from edge.event_manager import EventManager
 from edge.influx_manager import InfluxManager
 from edge.rule_engine import RuleEngine
@@ -13,7 +14,13 @@ from edge.validator import validate_payload
 
 BROKER_HOST = "localhost"
 BROKER_PORT = 1883
-MQTT_TOPIC = "factory/+/telemetry"
+
+DEVICES = load_devices()
+
+TOPIC_TO_DEVICE = {
+    device["mqtt_topic"]: device
+    for device in DEVICES.values()
+}
 
 
 logging.basicConfig(
@@ -35,15 +42,10 @@ def on_connect(client, userdata, flags, reason_code, properties):
     if reason_code == 0:
         logger.info("Connected to MQTT broker")
 
-        client.subscribe(
-            MQTT_TOPIC,
-            qos=1,
-        )
+        for topic in TOPIC_TO_DEVICE:
+            client.subscribe(topic, qos=1)
+            logger.info("Subscribed to %s", topic)
 
-        logger.info(
-            "Subscribed to %s",
-            MQTT_TOPIC,
-        )
     else:
         logger.error(
             "MQTT connection failed: %s",
@@ -52,6 +54,15 @@ def on_connect(client, userdata, flags, reason_code, properties):
 
 
 def on_message(client, userdata, message):
+    device_config = TOPIC_TO_DEVICE.get(message.topic)
+
+    if device_config is None:
+        logger.warning(
+            "Rejected message from unconfigured topic: %s",
+            message.topic,
+        )
+        return
+
     try:
         payload_text = message.payload.decode("utf-8")
         payload = json.loads(payload_text)
@@ -72,13 +83,28 @@ def on_message(client, userdata, message):
         )
         return
 
-    is_valid, reason = validate_payload(payload)
+    is_valid, reason = validate_payload(
+        payload,
+        device_config["sensors"],
+    )
 
     if not is_valid:
         logger.warning(
             "Rejected message | reason=%s | payload=%s",
             reason,
             payload,
+        )
+        return
+
+    expected_device_id = device_config["device_id"]
+
+    if payload["device_id"] != expected_device_id:
+        logger.warning(
+            "Rejected message | topic=%s | "
+            "expected_device=%s | received_device=%s",
+            message.topic,
+            expected_device_id,
+            payload["device_id"],
         )
         return
 
@@ -111,6 +137,7 @@ def on_message(client, userdata, message):
         alarm_result = alarm_manager.process(
             device_id=payload["device_id"],
             parameter=parameter,
+            value=payload[parameter],
             state=state,
         )
 
@@ -175,7 +202,7 @@ def main():
     finally:
         client.disconnect()
         influx_manager.close()
-
+        database_manager.close()
 
 if __name__ == "__main__":
     main()
