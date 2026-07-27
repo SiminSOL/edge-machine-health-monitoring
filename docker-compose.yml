@@ -1,13 +1,18 @@
+version: "3.9"
+
 services:
   mosquitto:
     image: eclipse-mosquitto:2
     container_name: mosquitto
     restart: unless-stopped
+
     ports:
       - "1883:1883"
       - "9001:9001"
+
     volumes:
       - ./config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./config/mosquitto.passwd:/mosquitto/config/passwordfile:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
 
@@ -15,8 +20,10 @@ services:
     image: mongo:7
     container_name: mongodb
     restart: unless-stopped
+
     ports:
       - "27017:27017"
+
     volumes:
       - mongodb_data:/data/db
 
@@ -24,8 +31,10 @@ services:
     image: influxdb:2.7
     container_name: influxdb
     restart: unless-stopped
+
     ports:
       - "8086:8086"
+
     environment:
       DOCKER_INFLUXDB_INIT_MODE: setup
       DOCKER_INFLUXDB_INIT_USERNAME: "${INFLUXDB_USERNAME}"
@@ -33,6 +42,7 @@ services:
       DOCKER_INFLUXDB_INIT_ORG: "${INFLUXDB_ORG}"
       DOCKER_INFLUXDB_INIT_BUCKET: "${INFLUXDB_BUCKET}"
       DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: "${INFLUXDB_TOKEN}"
+
     volumes:
       - influxdb_data:/var/lib/influxdb2
       - influxdb_config:/etc/influxdb2
@@ -41,25 +51,33 @@ services:
     image: grafana/grafana:latest
     container_name: grafana
     restart: unless-stopped
+
     ports:
       - "3000:3000"
+
     environment:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER}"
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD}"
+
       INFLUXDB_ORG: "${INFLUXDB_ORG}"
       INFLUXDB_BUCKET: "${INFLUXDB_BUCKET}"
       INFLUXDB_TOKEN: "${INFLUXDB_TOKEN}"
+
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
     depends_on:
       - influxdb
 
 volumes:
   mosquitto_data:
   mosquitto_log:
+
   mongodb_data:
+
   influxdb_data:
   influxdb_config:
+
   grafana_data:

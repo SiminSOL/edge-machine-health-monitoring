@@ -10,6 +10,8 @@ from edge.device_config import load_devices
 
 BROKER_HOST = os.getenv("MQTT_BROKER_HOST", "localhost")
 BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
+MQTT_USERNAME = os.getenv("MQTT_USERNAME")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
 DEVICE_ID = os.getenv("DEVICE_ID", "Pump_01")
 
 DEVICES = load_devices()
@@ -68,6 +70,18 @@ def main():
         mqtt.CallbackAPIVersion.VERSION2,
         client_id=f"{DEVICE_ID.lower()}_simulator",
     )
+
+    if bool(MQTT_USERNAME) != bool(MQTT_PASSWORD):
+        raise ValueError(
+            "MQTT_USERNAME and MQTT_PASSWORD must either both be set "
+            "or both be omitted."
+        )
+
+    if MQTT_USERNAME and MQTT_PASSWORD:
+        client.username_pw_set(
+            username=MQTT_USERNAME,
+            password=MQTT_PASSWORD,
+        )
 
     client.connect(BROKER_HOST, BROKER_PORT, keepalive=60)
     client.loop_start()

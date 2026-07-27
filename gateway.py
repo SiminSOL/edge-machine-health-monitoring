@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 
 import paho.mqtt.client as mqtt
 
@@ -12,8 +13,10 @@ from edge.rule_engine import RuleEngine
 from edge.validator import validate_payload
 
 
-BROKER_HOST = "localhost"
-BROKER_PORT = 1883
+BROKER_HOST = os.getenv("MQTT_BROKER_HOST", "localhost")
+BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
+MQTT_USERNAME = os.getenv("MQTT_USERNAME")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
 
 DEVICES = load_devices()
 
@@ -182,6 +185,18 @@ def main():
 
     client.on_connect = on_connect
     client.on_message = on_message
+
+    if bool(MQTT_USERNAME) != bool(MQTT_PASSWORD):
+        raise ValueError(
+            "MQTT_USERNAME and MQTT_PASSWORD must either both be set "
+            "or both be omitted."
+        )
+
+    if MQTT_USERNAME and MQTT_PASSWORD:
+        client.username_pw_set(
+            username=MQTT_USERNAME,
+            password=MQTT_PASSWORD,
+        )
 
     logger.info("Connecting to MQTT broker")
 
