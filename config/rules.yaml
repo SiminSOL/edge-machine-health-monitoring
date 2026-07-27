@@ -1,0 +1,17 @@
+Pump_01:
+  temperature:
+    warning: 75
+    alarm: 85
+    clear_below: 80
+    consecutive_samples: 3
+
+  pressure:
+    warning: 7
+    alarm: 9
+    clear_below: 8
+    consecutive_samples: 3
+
+  flow:
+    low_alarm: 20
+    clear_above: 25
+    consecutive_samples: 3

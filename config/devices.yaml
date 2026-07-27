@@ -1,0 +1,7 @@
+devices:
+  - device_id: Pump_01
+    mqtt_topic: factory/pump_01/telemetry
+    sensors:
+      - temperature
+      - pressure
+      - flow
