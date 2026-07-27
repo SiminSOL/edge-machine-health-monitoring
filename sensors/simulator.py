@@ -4,9 +4,12 @@ import time
 from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
+from dotenv import load_dotenv
 
 from edge.device_config import load_devices
 
+
+load_dotenv()
 
 BROKER_HOST = os.getenv("MQTT_BROKER_HOST", "localhost")
 BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))

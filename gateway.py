@@ -4,6 +4,7 @@ import os
 import time
 
 import paho.mqtt.client as mqtt
+from dotenv import load_dotenv
 
 from edge.alarm_manager import AlarmManager
 from edge.database_manager import DatabaseManager
@@ -13,6 +14,8 @@ from edge.influx_manager import InfluxManager
 from edge.rule_engine import RuleEngine
 from edge.validator import validate_payload
 
+
+load_dotenv()
 
 BROKER_HOST = os.getenv("MQTT_BROKER_HOST", "localhost")
 BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
